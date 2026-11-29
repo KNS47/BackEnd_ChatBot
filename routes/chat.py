@@ -121,29 +121,10 @@ async def health():
 @router.post("/chat")
 @limiter.limit("20/minute")
 async def chat(request: Request, session_id: str = Cookie(default=None)):
-    now = datetime.utcnow()
-
-    # ── Session timeout ──────────────────────────────────────────────────────
-    if session_id and _is_session_expired(session_id, now):
-        session_id = None
-        resp = JSONResponse({"session_expired": True})
-        return _delete_session_cookie(resp)
-
-    # ── สร้าง / validate session ─────────────────────────────────────────────
-    if not session_id:
-        session = supabase.table("chat_sessions").insert({}).execute()
-        session_id = session.data[0]["id"]
-    else:
-        check = (
-            supabase.table("chat_sessions").select("id").eq("id", session_id).execute()
-        )
-        if not check.data:
-            session = supabase.table("chat_sessions").insert({}).execute()
-            session_id = session.data[0]["id"]
-
     try:
         body = await request.json()
         question = body.get("message", "").strip()
+        no_save = body.get("no_save") is not False
 
         if not question:
             return {"answer": "กรุณาพิมพ์คำถามก่อนส่งค่ะ"}
@@ -151,26 +132,40 @@ async def chat(request: Request, session_id: str = Cookie(default=None)):
         if len(question) > 500:
             return {"answer": "ข้อความยาวเกินไป กรุณาส่งไม่เกิน 500 ตัวอักษรค่ะ"}
 
-        # ── Cache ────────────────────────────────────────────────────────────
-        cache_key = f"{session_id}:{question.lower().strip()}"
-        cached = await get_cache(cache_key)
-        if cached:
-            resp = JSONResponse({"answer": cached["answer"]})
-            return _set_session_cookie(resp, session_id)
-
-        # ── History ──────────────────────────────────────────────────────────
-        history_result = (
-            supabase.table("chat_messages")
-            .select("role, content")
-            .eq("session_id", session_id)
-            .order("created_at", desc=False)
-            .execute()
-        )
-        history = history_result.data or []
+        history = []
+        if no_save:
+            recent = body.get("recent")
+            if isinstance(recent, list):
+                history = [
+                    {"role": turn["role"], "content": turn["content"][:1200]}
+                    for turn in recent[-8:]
+                    if isinstance(turn, dict) and turn.get("role") in {"user", "assistant"}
+                    and isinstance(turn.get("content"), str)
+                ]
+        else:
+            now = datetime.utcnow()
+            if session_id and _is_session_expired(session_id, now):
+                session_id = None
+            if session_id:
+                check = supabase.table("chat_sessions").select("id").eq("id", session_id).execute()
+                if not check.data:
+                    session_id = None
+            if not session_id:
+                session = supabase.table("chat_sessions").insert({}).execute()
+                session_id = session.data[0]["id"]
+            cache_key = f"{session_id}:{question.lower().strip()}"
+            cached = await get_cache(cache_key)
+            if cached:
+                return _set_session_cookie(JSONResponse({"answer": cached["answer"]}), session_id)
+            history_result = (
+                supabase.table("chat_messages").select("role, content")
+                .eq("session_id", session_id).order("created_at", desc=False).execute()
+            )
+            history = history_result.data or []
 
         # ── Summary (สร้างเมื่อยาว และยังไม่มีใน DB — ไม่ call LLM ซ้ำทุก req) ──
         summary = ""
-        if len(history) > 12:
+        if not no_save and len(history) > 12:
             existing_summary = (
                 supabase.table("chat_summaries")
                 .select("summary")
@@ -251,7 +246,7 @@ async def chat(request: Request, session_id: str = Cookie(default=None)):
                 answer = "ขออภัยค่ะ ไม่พบข้อมูลในเอกสารที่เกี่ยวข้องกับคำถามนี้ หากต้องการสอบถามเพิ่มเติม สามารถติดต่อเจ้าหน้าที่เทศบาลได้โดยตรงค่ะ"
 
             resp = JSONResponse({"answer": answer})
-            return _set_session_cookie(resp, session_id)
+            return resp if no_save else _set_session_cookie(resp, session_id)
 
         # ── สร้าง context พร้อม URL ──────────────────────────────────────────
         categories = list({m["category"] for m in matches if m.get("category")})
@@ -292,6 +287,9 @@ async def chat(request: Request, session_id: str = Cookie(default=None)):
 คำถาม: {rewritten_question}"""
 
         answer = await generate_answer(prompt)
+
+        if no_save:
+            return {"answer": answer}
 
         # ── Cache + บันทึก DB ────────────────────────────────────────────────
         await set_cache(cache_key, answer, CACHE_TTL)

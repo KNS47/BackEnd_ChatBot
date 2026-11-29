@@ -1,11 +1,12 @@
 from fastapi import APIRouter, Depends, Query
 from collections import Counter
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from database import supabase
 from routes.auth import verify_admin
 
 router = APIRouter()
+BANGKOK_TZ = timezone(timedelta(hours=7))
 
 def parse_dt(ts: str) -> "datetime":
     """แก้ปัญหา Python 3.10 ไม่รองรับ microseconds ที่ไม่ครบ 6 หลัก"""
@@ -17,12 +18,15 @@ def parse_dt(ts: str) -> "datetime":
         frac = frac.ljust(6, "0")[:6]
         tz = ts[plus_idx:] if plus_idx != -1 else ""
         ts = ts[:dot_idx+1] + frac + tz
-    return datetime.fromisoformat(ts)
+    value = datetime.fromisoformat(ts)
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(BANGKOK_TZ)
 
 
 def get_date_range(start: str, end: str):
     """แปลง start/end string เป็น date object พร้อม fallback"""
-    today = datetime.utcnow().date()
+    today = datetime.now(BANGKOK_TZ).date()
     try:
         date_start = datetime.strptime(start, "%Y-%m-%d").date() if start else today
         date_end = datetime.strptime(end, "%Y-%m-%d").date() if end else today
@@ -86,7 +90,7 @@ async def last7days(
 
     rows = result.data or []
 
-    today = datetime.utcnow().date()
+    today = datetime.now(BANGKOK_TZ).date()
     date_start, date_end = get_date_range(start, end)
 
     # ถ้าไม่มี filter ให้แสดง 7 วันย้อนหลัง
@@ -126,7 +130,7 @@ async def users_per_day(
 
     rows = result.data or []
 
-    today = datetime.utcnow().date()
+    today = datetime.now(BANGKOK_TZ).date()
     date_start, date_end = get_date_range(start, end)
 
     if not start and not end:
