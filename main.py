@@ -27,7 +27,7 @@ app.add_middleware(
     SessionMiddleware,
     secret_key=SESSION_SECRET,
     session_cookie="admin_session",
-    same_site="none",  # บังคับ: เพื่อให้ Cookie วิ่งข้ามโดเมนได้
+    same_site="lax",  # หน้าเว็บเรียกผ่าน /backend บนโดเมนเดียวกัน จึงใช้ lax ได้ และกันเว็บอื่นส่งคำขอแทนแอดมิน
     https_only=True    # บังคับ: เพราะ Railway/Vercel ใช้ HTTPS
 )
 

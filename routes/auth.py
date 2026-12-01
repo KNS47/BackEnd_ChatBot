@@ -1,6 +1,9 @@
+import hmac
+
 from fastapi import APIRouter, Request, Form, Depends, HTTPException
 from fastapi.responses import JSONResponse
 from config import ADMIN_USER, ADMIN_PASS
+from middleware import limiter
 
 router = APIRouter()
 
@@ -20,14 +23,18 @@ def verify_admin(request: Request):
 # -----------------------
 # Login
 # -----------------------
+# requests arrive through the frontend proxy, so one shared counter caps guessing for everyone
 @router.post("/api/login")
+@limiter.limit("5/minute;30/hour", key_func=lambda request: "admin-login")
 async def login(
     request: Request,
     username: str = Form(...),
     password: str = Form(...)
 ):
 
-    if username == ADMIN_USER and password == ADMIN_PASS:
+    ok_user = hmac.compare_digest(username.encode(), (ADMIN_USER or "").encode())
+    ok_pass = hmac.compare_digest(password.encode(), (ADMIN_PASS or "").encode())
+    if ADMIN_PASS and ok_user and ok_pass:
         request.session["admin"] = username
         return {"success": True}
 
