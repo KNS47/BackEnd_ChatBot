@@ -41,7 +41,7 @@ def process_pdf_background(
         supabase.table("documents").insert({
             "content": chunk,
             "embedding": embedding,
-            "source": filename,           # UUID — ใช้อ้างอิง storage
+            "source": filename,           # UUID - ใช้อ้างอิง storage
             "original_name": original_name,  # ชื่อที่แสดง
             "category": category
         }).execute()

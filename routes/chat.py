@@ -108,7 +108,7 @@ async def get_chat_history(session_id: str = Cookie(default=None)):
 
 
 # ---------------------------------------------------------------------------
-# GET /health  — keep-alive ping สำหรับ cron-job.org (ป้องกัน Railway sleep)
+# GET /health  - keep-alive ping สำหรับ cron-job.org (ป้องกัน Railway sleep)
 # ---------------------------------------------------------------------------
 @router.get("/health")
 async def health():
@@ -163,7 +163,7 @@ async def chat(request: Request, session_id: str = Cookie(default=None)):
             )
             history = history_result.data or []
 
-        # ── Summary (สร้างเมื่อยาว และยังไม่มีใน DB — ไม่ call LLM ซ้ำทุก req) ──
+        # Summary (สร้างเมื่อยาว และยังไม่มีใน DB - ไม่ call LLM ซ้ำทุก req)
         summary = ""
         if not no_save and len(history) > 12:
             existing_summary = (
@@ -192,7 +192,7 @@ async def chat(request: Request, session_id: str = Cookie(default=None)):
 
         history_text = "\n".join(f"{m['role']}: {m['content']}" for m in history)
 
-        # ── Rewrite question ─────────────────────────────────────────────────
+        # Rewrite question
         rewritten_question = question
         if history_text:
             rewrite_prompt = f"""คุณคือผู้ช่วยที่เชี่ยวชาญการทำความเข้าใจบทสนทนา
@@ -214,7 +214,7 @@ async def chat(request: Request, session_id: str = Cookie(default=None)):
             if len(rewritten_question) > 300 or "\n" in rewritten_question:
                 rewritten_question = question
 
-        # ── RAG ──────────────────────────────────────────────────────────────
+        # RAG
         question_embedding = await embed_text(rewritten_question)
 
         result = supabase.rpc(
@@ -227,7 +227,7 @@ async def chat(request: Request, session_id: str = Cookie(default=None)):
         ).execute()
         matches = result.data or []
 
-        # ── ไม่มีผลลัพธ์จาก RAG ─────────────────────────────────────────────
+        # ไม่มีผลลัพธ์จาก RAG
         if not matches:
             greeting_check = (
                 await generate_answer(
@@ -248,7 +248,7 @@ async def chat(request: Request, session_id: str = Cookie(default=None)):
             resp = JSONResponse({"answer": answer})
             return resp if no_save else _set_session_cookie(resp, session_id)
 
-        # ── สร้าง context พร้อม URL ──────────────────────────────────────────
+        # สร้าง context พร้อม URL
         categories = list({m["category"] for m in matches if m.get("category")})
         main_category = categories[0] if categories else "อื่น ๆ"
 
@@ -291,7 +291,7 @@ async def chat(request: Request, session_id: str = Cookie(default=None)):
         if no_save:
             return {"answer": answer}
 
-        # ── Cache + บันทึก DB ────────────────────────────────────────────────
+        # Cache + บันทึก DB
         await set_cache(cache_key, answer, CACHE_TTL)
 
         supabase.table("chat_messages").insert(

@@ -19,7 +19,7 @@ def _use_key(index: int) -> None:
 
 
 # ---------------------------------------------------------------------------
-# embed_text — async (run sync SDK in thread pool ไม่บล็อก event loop)
+# embed_text - async (run sync SDK in thread pool ไม่บล็อก event loop)
 # ---------------------------------------------------------------------------
 async def embed_text(text: str) -> list:
     global current_index
@@ -48,7 +48,7 @@ async def embed_text(text: str) -> list:
 
 
 # ---------------------------------------------------------------------------
-# generate_answer — async (run sync SDK in thread pool ไม่บล็อก event loop)
+# generate_answer - async (run sync SDK in thread pool ไม่บล็อก event loop)
 # ---------------------------------------------------------------------------
 async def generate_answer(prompt: str) -> str:
     global current_index

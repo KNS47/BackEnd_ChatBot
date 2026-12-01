@@ -47,7 +47,7 @@ async def upload_pdf(
         file_bytes,        # ส่ง bytes แทน path
         unique_name,       # storage key (UUID)
         category,
-        original_name      # ชื่อที่แสดง — process_pdf_background ต้องรับ param นี้เพิ่ม
+        original_name      # ชื่อที่แสดง - process_pdf_background ต้องรับ param นี้เพิ่ม
     )
 
     return {"message": "อัปโหลดสำเร็จ กำลังประมวลผล..."}

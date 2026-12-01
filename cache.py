@@ -6,7 +6,7 @@ from cachetools import TTLCache
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
-# Upstash Redis (HTTP-based) — ใช้ environment variables จาก Railway
+# Upstash Redis (HTTP-based) - ใช้ environment variables จาก Railway
 # ---------------------------------------------------------------------------
 UPSTASH_URL   = os.environ.get("UPSTASH_REDIS_REST_URL", "")
 UPSTASH_TOKEN = os.environ.get("UPSTASH_REDIS_REST_TOKEN", "")
@@ -23,7 +23,7 @@ _fallback: TTLCache = TTLCache(maxsize=200, ttl=int(os.environ.get("CACHE_TTL", 
 
 
 # ---------------------------------------------------------------------------
-# Upstash helpers (ใช้ httpx async — ไม่ต้อง redis-py)
+# Upstash helpers (ใช้ httpx async - ไม่ต้อง redis-py)
 # ---------------------------------------------------------------------------
 async def _upstash_get(key: str) -> str | None:
     import httpx
